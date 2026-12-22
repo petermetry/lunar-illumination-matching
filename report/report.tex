@@ -1,0 +1,83 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[british]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
+\usepackage[margin=25mm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+\emergencystretch=2em
+\graphicspath{{../figures/}{figures/}}
+\setlength{\bibsep}{2pt}
+\renewcommand{\bibfont}{\small}
+\setcounter{topnumber}{3}\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.8}
+% ---- text ----
+\title{Matching lunar images when the Sun has moved}
+\author{Peter Metry}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+A lander that compares its camera image with an orbital map has a problem when the map was taken under another Sun: the shading that makes up the image has changed. I compared six matching methods on simulated lunar terrain for changes of up to \SI{180}{\degree} in the direction of the Sun. SIFT, ORB and plain correlation work up to \SI{30}{\degree} and fail at \SI{60}{\degree} or \SI{90}{\degree}. Oriented gradients that ignore the sign of an edge work again near \SI{180}{\degree} but not at \SI{90}{\degree}. A learned descriptor and a map relit from an elevation model match all test images at a Sun elevation of \SI{20}{\degree}, with errors of about one metre. On terrain rougher than its training set the learned descriptor drops to 13\,\%, and the relit map keeps 97\,\%.
+\end{abstract}
+
+\section{Problem}
+A lander can find its position by matching a camera image with a map, as Mars 2020 did during its descent~\cite{johnson2022}. On the Moon the map is a picture taken from orbit under one position of the Sun, and the lander arrives under another. The ground has almost the same colour everywhere, so nearly all of the contrast is shading. When the Sun moves to the other side, the bright wall of a crater turns dark and the dark one bright.
+
+I compare six ways to match such images, and measure how far the Sun may move before each one fails.
+
+\section{Data}
+The sites are procedural terrain of $1280\times\SI{1280}{m}$ with craters from 9 to \SI{420}{m} in diameter, rendered with cast shadows and Hapke's reflectance~\cite{hapke2012}. The map shows the site from straight above at \SI{2}{m} per pixel.
+
+The lander camera looks down from 600 to \SI{800}{m}. Its image is projected onto the map plane with the state that the navigation filter believes in. This state is wrong by up to \SI{80}{m} in each horizontal direction, 2\,\% in altitude and \SI{0.5}{\degree} in attitude (standard deviations for the last two). The matcher receives a square of $192\times192$ pixels and has to find where it belongs.
+
+\section{Methods}
+\paragraph{Keypoints.} SIFT~\cite{lowe2004} and ORB~\cite{rublee2011}, searched only in the part of the map that the navigation state allows.
+
+\paragraph{Template grid.} The other four methods cut the image into templates of $40\times40$ pixels and slide each one over $\pm48$ pixels of the map. They differ in what they compare:
+\begin{itemize}\setlength\itemsep{1pt}
+\item the grey values, with normalised correlation;
+\item oriented gradients, a dense relative of the histograms of Dalal and Triggs~\cite{dalal2005}. The direction of a gradient is taken modulo \SI{180}{\degree}, so an edge that changes from bright--dark to dark--bright keeps its descriptor;
+\item a learned descriptor, a network with six convolutions and 16 output channels per pixel. It was trained on 36 other sites, each rendered under seven positions of the Sun, to give the same ground point the same descriptor;
+\item grey values again, but against a map that is rendered on the fly from an elevation model with the Sun where it is now.
+\end{itemize}
+
+For the last method the elevation model is worse than the terrain itself. It has a grid of \SI{8}{m}, four times coarser than the map, and \SI{1}{m} of noise.
+
+All methods end with the same robust fit of a similarity transform, which must agree with at least five matches, and whose scale and rotation must be plausible. A match counts as correct when the median error over the image is below two pixels, or \SI{4}{m}.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{example}
+\caption{One site. Top: what the lander sees. Bottom: the map with the templates that agree on one position (circles) and the others (crosses). The first three columns use oriented gradients, the last one correlation with a relit map.}\label{fig:ex}\end{figure}
+
+\section{Results}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{results}
+\caption{Share of images matched to within \SI{4}{m}, 30 sites per point. (a) Map and camera at a Sun elevation of \SI{20}{\degree}. (b) Map at \SI{35}{\degree}. (c) Sites that differ from the training sites, with the Sun moved by \SI{90}{\degree}. (d) The relit map with coarser elevation models. In (a) and (b) the learned descriptor and the relit map lie on top of each other.}\label{fig:res}\end{figure}
+
+\paragraph{Direction of the Sun.} Up to \SI{30}{\degree} everything works (Fig.~\ref{fig:res}a). At \SI{60}{\degree} SIFT and ORB are finished, and plain correlation matches half of the images. The oriented gradients show an interesting pattern. They fail at \SI{90}{\degree}, match one image in six at \SI{120}{\degree} and all of them from \SI{150}{\degree} on. With the Sun on the opposite side the same slopes are lit, only with the sign reversed, and this descriptor ignores the sign. At \SI{90}{\degree} other slopes are lit. The edges that the map shows are no longer in the image (Fig.~\ref{fig:ex}, second column), and no treatment of edges can bring them back.
+
+The learned descriptor and the relit map match every image at every azimuth, with a median error of 0.3 to 0.5 pixels, which is \SI{0.6}{m} to \SI{1.0}{m}.
+
+\paragraph{Height of the Sun.} Fig.~\ref{fig:res}b is the harder case with \SI{90}{\degree} of azimuth change. Down to an elevation of \SI{6}{\degree} the same two methods match everything. At \SI{3}{\degree} long shadows cover much of the ground and both lose three of the 30 sites.
+
+\paragraph{Unfamiliar terrain.} Up to here the learned descriptor looks as good as the relit map and needs no elevation model. The difference appears on terrain that it has not been trained for (Fig.~\ref{fig:res}c). Fewer craters or stronger differences in surface colour do no harm. On rougher ground, with more than twice the relief and more craters, it matches 4 of 30 images. The relit map matches 29, since it computes the effect of the light and has nothing to unlearn. Strong differences in colour help the simple methods, because colour does not move with the Sun.
+
+\paragraph{How good must the elevation model be?} With a grid of \SI{4}{m} or \SI{8}{m} all images are matched, with \SI{16}{m} 87\,\%, and with \SI{32}{m} none (Fig.~\ref{fig:res}d). The noise was scaled with the grid, from 0.5 to \SI{4}{m}.
+
+A mistake on the way is worth reporting. My first version of the coarse elevation model was shifted by 1.5 cells of the map, because it took the corner of each block of cells and treated it as the centre. The relit map then matched only a third of the images, always with the same error of 2.1 pixels and with plenty of agreeing templates. A method that is precisely wrong in the same direction every time points to the map and not to the matcher. In a real mission the same symptom would appear if image map and elevation model were not aligned.
+
+\paragraph{Cost.} On one core of a normal processor, correlation takes \SI{0.09}{s} per image, oriented gradients \SI{0.4}{s} and the learned descriptor \SI{1.1}{s}. The relit map adds the rendering, which can be done before the descent, because the landing time fixes the position of the Sun.
+
+\section{Which one to fly?}
+Where an elevation model with a grid of up to four times the pixel size of the map exists, I would relight it and use plain correlation. It needs no training and its failures can be explained. The learned descriptor is the option for sites with images only, after training on a wider range of terrain than I used.
+
+\section{Limits}
+The terrain is synthetic and has no real differences in surface colour beyond a mild variation. Real mare and highland boundaries or bright rays would help every method that uses image contrast. The images are matched at the resolution of the map, and the navigation error is small enough that scale and rotation are nearly known. A lost lander would have a harder problem.
+
+The code and all results are at \url{https://github.com/petermetry/lunar-illumination-matching}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+\end{document}
