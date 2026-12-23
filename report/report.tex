@@ -58,6 +58,11 @@ All methods end with the same robust fit of a similarity transform, which must a
 
 \paragraph{Direction of the Sun.} Up to \SI{30}{\degree} everything works (Fig.~\ref{fig:res}a). At \SI{60}{\degree} SIFT and ORB are finished, and plain correlation matches half of the images. The oriented gradients show an interesting pattern. They fail at \SI{90}{\degree}, match one image in six at \SI{120}{\degree} and all of them from \SI{150}{\degree} on. With the Sun on the opposite side the same slopes are lit, only with the sign reversed, and this descriptor ignores the sign. At \SI{90}{\degree} other slopes are lit. The edges that the map shows are no longer in the image (Fig.~\ref{fig:ex}, second column), and no treatment of edges can bring them back.
 
+Fig.~\ref{fig:edges} shows the reason on one crater. With the Sun on the other side its grey values correlate with the first image at $-0.86$, almost a negative, while the edge directions give 0.64. After a quarter turn both are close to zero (0.07 and 0.15). The learned descriptor stays at 0.89 and 0.93.
+
+\begin{figure}[t]\centering\includegraphics[width=.95\linewidth]{edges}
+\caption{A crater under three Suns. Top: brightness, with the direction of the light. Bottom: direction of the edges, as colour. Right: correlation of each description with the first image.}\label{fig:edges}\end{figure}
+
 The learned descriptor and the relit map match every image at every azimuth, with a median error of 0.3 to 0.5 pixels, which is \SI{0.6}{m} to \SI{1.0}{m}.
 
 \paragraph{Height of the Sun.} Fig.~\ref{fig:res}b is the harder case with \SI{90}{\degree} of azimuth change. Down to an elevation of \SI{6}{\degree} the same two methods match everything. At \SI{3}{\degree} long shadows cover much of the ground and both lose three of the 30 sites.
