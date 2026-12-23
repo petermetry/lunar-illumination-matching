@@ -57,5 +57,3 @@ python train.py      # only to train the descriptor again; about 30 min
 ## Limits
 
 The terrain is synthetic. Scale and rotation are nearly known from the navigation state, so this is no solution for a lost lander.
-
-The topic is one of the open challenges listed in the SPRING Lab lecture of the course Space Robotic Systems, Sapienza University of Rome.
